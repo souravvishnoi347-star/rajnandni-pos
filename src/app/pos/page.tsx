@@ -541,6 +541,7 @@ export default function RajnandiniPosPage() {
               if (p.purchaseCost > 0) {
                 if (p.id) initialCostMap.set(p.id.toLowerCase(), p.purchaseCost);
                 if (p.sku) initialCostMap.set(p.sku.toLowerCase(), p.purchaseCost);
+                if (p.barcode) initialCostMap.set(p.barcode.toLowerCase(), p.purchaseCost);
                 if (p.name) initialCostMap.set(p.name.trim().toLowerCase(), p.purchaseCost);
               }
             });
@@ -548,6 +549,7 @@ export default function RajnandiniPosPage() {
               if (p.purchaseCost > 0) {
                 if (p.id) initialCostMap.set(p.id.toLowerCase(), p.purchaseCost);
                 if (p.sku) initialCostMap.set(p.sku.toLowerCase(), p.purchaseCost);
+                if (p.barcode) initialCostMap.set(p.barcode.toLowerCase(), p.purchaseCost);
                 if (p.name) initialCostMap.set(p.name.trim().toLowerCase(), p.purchaseCost);
               }
             });
@@ -1855,6 +1857,7 @@ export default function RajnandiniPosPage() {
       if (p.purchaseCost > 0) {
         if (p.id) map.set(p.id.toLowerCase(), p.purchaseCost);
         if (p.sku) map.set(p.sku.toLowerCase(), p.purchaseCost);
+        if (p.barcode) map.set(p.barcode.toLowerCase(), p.purchaseCost);
         if (p.name) map.set(p.name.trim().toLowerCase(), p.purchaseCost);
       }
     });
@@ -1862,6 +1865,7 @@ export default function RajnandiniPosPage() {
       if (p.purchaseCost > 0) {
         if (p.id) map.set(p.id.toLowerCase(), p.purchaseCost);
         if (p.sku) map.set(p.sku.toLowerCase(), p.purchaseCost);
+        if (p.barcode) map.set(p.barcode.toLowerCase(), p.purchaseCost);
         if (p.name) map.set(p.name.trim().toLowerCase(), p.purchaseCost);
       }
     });
@@ -2307,9 +2311,11 @@ _Sarees · Suits · Lehengas · Fashion & Accessories_`;
       }
       if (cost <= 0) {
         const pSku = (it.product?.sku || (it as any).sku || "").toLowerCase();
+        const pBarcode = (it.product?.barcode || (it as any).barcode || "").toLowerCase();
         const pId = (it.product?.id || (it as any).id || "").toLowerCase();
         const pName = (it.product?.name || (it as any).name || "").trim().toLowerCase();
         cost = (pSku && productCostMap.get(pSku)) ||
+               (pBarcode && productCostMap.get(pBarcode)) ||
                (pId && productCostMap.get(pId)) ||
                (pName && productCostMap.get(pName)) ||
                0;
