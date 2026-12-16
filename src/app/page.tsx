@@ -35,6 +35,8 @@ export default function StorefrontPage() {
     { id: "blouses", label: "BLOUSES" },
     { id: "lehengas", label: "LEHENGAS" },
     { id: "kurtis", label: "KURTIS & SUITS" },
+    { id: "pants", label: "PANTS & TROUSERS" },
+    { id: "shirts", label: "SHIRTS & TOPS" },
     { id: "kidswear", label: "KIDS WEAR" },
     { id: "undergarments", label: "UNDERGARMENTS" },
     { id: "handbags", label: "HANDBAGS" },
@@ -61,9 +63,12 @@ export default function StorefrontPage() {
         <div className="border-b border-stone-200">
           <div className="max-w-[1400px] mx-auto px-5 py-4 md:py-6 flex items-center justify-between">
             {/* Left Spacer (for centering logo on desktop) */}
-            <div className="hidden md:flex flex-1">
+            <div className="hidden md:flex flex-1 items-center gap-4">
               <a href="/pos" className="text-[10px] font-bold tracking-[0.15em] text-stone-400 hover:text-stone-900 uppercase transition">
                 Staff Access
+              </a>
+              <a href="/studio" className="text-[10px] font-bold tracking-[0.15em] text-[#5a1e2d] hover:text-stone-900 uppercase transition">
+                AI Studio
               </a>
             </div>
 
