@@ -66,8 +66,6 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import {
-  getCurrentOwnerOtp,
-  verifyOwnerOtp,
   OwnerSecurityService,
   InventoryAuthRequest,
   InventoryAuditLog,
@@ -78,6 +76,7 @@ import {
   OWNER_NAME,
 } from "@/lib/ownerSecurity";
 import { ProductItem, CompletedBill, ProductCategory } from "@/types/pos";
+import { downloadMonthlyCaGstExcel, getAvailableGstMonths } from "@/lib/caGstExport";
 import { INITIAL_PRODUCTS } from "@/lib/sampleInventory";
 import { SupabaseService, supabase } from "@/lib/supabaseClient";
 import {
@@ -170,6 +169,11 @@ export default function MobileOwnerApp() {
   const [stockStatusFilter, setStockStatusFilter] = useState<"all" | "out" | "low" | "good">("all");
   const [billsSearch, setBillsSearch] = useState<string>("");
   const [billsPaymentFilter, setBillsPaymentFilter] = useState<string>("all");
+  const [selectedGstMonth, setSelectedGstMonth] = useState<string>(() => {
+    const d = new Date();
+    const ist = new Date(d.getTime() + d.getTimezoneOffset() * 60000 + 3600000 * 5.5);
+    return `${ist.getFullYear()}-${String(ist.getMonth() + 1).padStart(2, "0")}`;
+  });
   const [liveSaleToast, setLiveSaleToast] = useState<{ billNo: string; customer: string; total: number; time: string } | null>(null);
 
   // Staff Section Sub-tab: 'expenses' | 'advances' | 'attendance' | 'members'
@@ -223,9 +227,7 @@ export default function MobileOwnerApp() {
   // Modal State for Viewing Full Bill
   const [viewingBill, setViewingBill] = useState<CompletedBill | null>(null);
 
-  // Security OTP State
-  const [otpData, setOtpData] = useState(getCurrentOwnerOtp());
-  const [copiedOtp, setCopiedOtp] = useState<boolean>(false);
+  // Approval Processing State
   const [isProcessingId, setIsProcessingId] = useState<string | null>(null);
 
   // Today Date String
@@ -244,14 +246,6 @@ export default function MobileOwnerApp() {
         setAlterations(JSON.parse(savedAlts));
       }
     } catch {}
-  }, []);
-
-  // Live OTP Countdown timer
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setOtpData(getCurrentOwnerOtp());
-    }, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   // Fetch all live bills, inventory, and staff data from Supabase
@@ -1760,6 +1754,30 @@ export default function MobileOwnerApp() {
                   <span>JSON Vault</span>
                 </button>
               </div>
+
+              {/* Monthly CA GST Filing Excel Export */}
+              <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                <select
+                  value={selectedGstMonth}
+                  onChange={e => setSelectedGstMonth(e.target.value)}
+                  aria-label="Select month for CA GST Excel"
+                  className="py-2 px-2.5 bg-white/10 text-white border border-white/20 rounded-xl text-xs font-bold focus:outline-none cursor-pointer"
+                >
+                  {getAvailableGstMonths(bills).map(m => (
+                    <option key={m.key} value={m.key} className="text-slate-900">{m.label}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => {
+                    const res = downloadMonthlyCaGstExcel(bills, products, selectedGstMonth);
+                    alert(`✅ ${res.fileName} downloaded!\n\nBills: ${res.billCount}\nGross Sales: ₹${res.gross.toLocaleString("en-IN")}\nTotal 5% GST: ₹${res.tax.toLocaleString("en-IN")}`);
+                  }}
+                  className="flex-1 py-2 px-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-xs shadow-md transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>CA GST Excel (5%)</span>
+                </button>
+              </div>
             </div>
 
             {/* Search Input */}
@@ -2363,74 +2381,30 @@ export default function MobileOwnerApp() {
         )}
 
         {/* =========================================================================
-            TAB 5: 🛡️ SECURITY & ROLLING OTP
+            TAB 5: 🛡️ APPROVAL REQUESTS & CHANGE ALERTS
             ========================================================================= */}
         {activeNav === "security" && (
           <div className="space-y-4">
-            {/* Live 30-Sec OTP Card */}
-            <div className="bg-white border border-slate-200/90 rounded-3xl p-5 text-center shadow-sm">
-              <div className="flex items-center justify-center gap-1.5 mb-1">
-                <ShieldCheck className="w-4 h-4 text-[#0F2042]" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F2042]">
-                  Staff Override Dynamic OTP
-                </span>
-              </div>
-              <h2 className="text-xs text-slate-500 mt-0.5">Tell this code to counter staff for price override</h2>
-
-              <div className="my-5">
-                <span className="font-mono text-4xl sm:text-5xl font-black text-[#0F2042] tracking-[0.25em] tabular-nums">
-                  {otpData.otp}
-                </span>
-              </div>
-
-              {/* Progress Bar & Timer */}
-              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-2 border border-slate-200">
-                <div
-                  className="bg-[#0F2042] h-full transition-all duration-1000"
-                  style={{ width: `${(otpData.secondsRemaining / otpData.totalSeconds) * 100}%` }}
-                />
-              </div>
-              <span className="text-[11px] text-slate-500 font-mono">
-                Changes in {otpData.secondsRemaining} seconds
-              </span>
-
-              <div className="mt-4 flex gap-2">
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(otpData.otp);
-                    setCopiedOtp(true);
-                    setTimeout(() => setCopiedOtp(false), 2000);
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-100 transition"
-                >
-                  {copiedOtp ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
-                  <span>{copiedOtp ? "Copied!" : "Copy Code"}</span>
-                </button>
-
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    `Rajnandini Store Approval OTP: *${otpData.otp}* (Valid for ${otpData.secondsRemaining}s)`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="py-2.5 px-4 rounded-xl bg-[#10B981] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Pending Requests */}
+            {/* Pending Approval Requests */}
             <div className="bg-white border border-slate-200/90 rounded-3xl p-4 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase text-[#0F2042] tracking-wider">
-                  Pending Staff Price Requests ({pendingRequests.length})
-                </h3>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#0F2042]" />
+                  <h3 className="text-xs font-bold uppercase text-[#0F2042] tracking-wider">
+                    Approval Messages ({pendingRequests.length})
+                  </h3>
+                </div>
+                {pendingRequests.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                    Action Needed
+                  </span>
+                )}
               </div>
 
               {pendingRequests.length === 0 ? (
-                <p className="text-xs text-slate-400 py-3 text-center">No pending authorization requests</p>
+                <p className="text-xs text-slate-400 py-5 text-center">
+                  Abhi koi pending approval request nahi hai. Jab bhi staff koi change karega, message yahan aayega.
+                </p>
               ) : (
                 <div className="space-y-3">
                   {pendingRequests.map((req) => (
@@ -2438,16 +2412,23 @@ export default function MobileOwnerApp() {
                       key={req.id}
                       className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-900">{req.productName}</span>
-                        <span className="text-[10px] text-[#0F2042] font-mono">{req.sku}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold uppercase">
+                          {req.actionType.replace(/_/g, " ")}
+                        </span>
                       </div>
 
-                      <div className="flex items-center gap-3 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <span className="text-[10px] text-[#0F2042] font-mono">{req.sku}</span>
                         <span className="text-slate-400 line-through">₹{req.oldValue}</span>
                         <span className="text-emerald-700 font-bold">New: ₹{req.newValue}</span>
-                        <span className="text-slate-500 text-[10px]">Reason: {req.reason}</span>
+                        <span className="text-slate-500 text-[10px]">By: {req.staffName}</span>
                       </div>
+
+                      {req.reason && (
+                        <p className="text-[11px] text-slate-600">Reason: {req.reason}</p>
+                      )}
 
                       <div className="flex gap-2 pt-1">
                         <button
@@ -3000,26 +2981,32 @@ export default function MobileOwnerApp() {
             { id: "stock", label: "Stock", icon: Package },
             { id: "bills", label: "Bills", icon: Receipt },
             { id: "staff", label: "Staff & Ops", icon: Users },
-            { id: "security", label: "Security", icon: ShieldCheck },
+            { id: "security", label: "Approvals", icon: ShieldCheck, badge: pendingRequests.length },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeNav === tab.id;
+            const badgeCount = "badge" in tab && typeof tab.badge === "number" ? tab.badge : 0;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveNav(tab.id as any)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition active:scale-95 ${
                   isActive ? "text-[#0F2042] font-bold" : "text-slate-400 hover:text-slate-600"
                 }`}
               >
                 <div
-                  className={`p-1.5 rounded-xl transition ${
+                  className={`relative p-1.5 rounded-xl transition ${
                     isActive
                       ? "bg-[#0F2042] text-white shadow-md shadow-[#0F2042]/20"
                       : "bg-transparent text-slate-400"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
+                  {badgeCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
+                      {badgeCount}
+                    </span>
+                  )}
                 </div>
                 <span className="text-[10px] mt-1 tracking-tight font-medium truncate">
                   {tab.label}
